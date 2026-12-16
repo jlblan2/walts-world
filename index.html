@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Walt's World">
+<meta name="description" content="Find historic sites, breweries, monuments, parks and more around you or along a road trip.">
+<title>Walt's World</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script src="disclaimer.js" data-app="Walt's World"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+</head>
+<body>
+<header>
+  <div class="toprow">
+    <div id="modeSeg" class="seg mode" role="radiogroup" aria-label="Search">
+      <button type="button" data-v="near" role="radio">&#128205; Near a place</button>
+      <button type="button" data-v="trip" role="radio">&#128663; Along a trip</button>
+    </div>
+    <button type="button" id="visitsBtn" class="icon-btn" aria-label="Places visited" title="Places visited">&#128210;</button>
+    <button type="button" id="setBtn" class="icon-btn" aria-label="Settings" title="Settings">&#9881;</button>
+  </div>
+
+  <form id="searchForm" autocomplete="off">
+    <div class="field">
+      <label for="fromIn" id="fromLbl">Place</label>
+      <input id="fromIn" type="search" placeholder="My location" enterkeyhint="search" autocapitalize="off" spellcheck="false">
+      <button type="button" id="gpsBtn" class="icon-btn" aria-label="Use my location" title="Use my location">&#9678;</button>
+    </div>
+    <div id="stopRows"></div>
+    <div class="field" id="toRow">
+      <label for="toIn">To</label>
+      <input id="toIn" type="search" placeholder="Address, city, or lat, long" enterkeyhint="search" autocapitalize="off" spellcheck="false">
+      <button type="button" id="swapBtn" class="icon-btn" aria-label="Swap from and to" title="Swap">&#8645;</button>
+    </div>
+    <div class="stopadd" id="stopAddRow"><button type="button" id="addStop" class="textbtn">&#65291; Add a stop</button></div>
+    <div class="gorow">
+      <span id="summary" class="summary"></span>
+      <button type="submit" id="goBtn" class="go-btn">Search</button>
+    </div>
+  </form>
+</header>
+
+<main>
+  <div id="map"></div>
+
+  <section id="panel" class="panel" aria-live="polite">
+    <button type="button" id="panelHead" class="panelhead" aria-expanded="true">
+      <span id="panelTitle">Choose topics in &#9881; Settings, then Search.</span>
+      <span class="grip" aria-hidden="true"></span>
+    </button>
+    <div id="panelBody" class="panelbody">
+      <div id="progress" class="progress" hidden><div id="progressBar"></div></div>
+      <div id="trackBar" class="spotbar" hidden><button type="button" id="trackText" class="textbtn tracktext"></button><button type="button" id="trackBtn" class="small-btn"></button></div>
+      <div id="spotBar" class="spotbar" hidden><span id="spotText"></span><button type="button" id="spotBack" class="small-btn">&#8617; Whole trip</button></div>
+      <div id="status" class="status"></div>
+      <div id="chips" class="chips"></div>
+      <div id="list" class="list"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ SETTINGS ============ -->
+<div id="settings" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="sheetbox">
+    <div class="sheethead">
+      <h2 id="setTitle">Settings</h2>
+      <button type="button" id="setClose" class="x-btn" aria-label="Close">&times;</button>
+    </div>
+
+    <h3>Topics to look for</h3>
+    <div class="topicbtns">
+      <button type="button" id="allTopics" class="small-btn">All</button>
+      <button type="button" id="noTopics" class="small-btn">None</button>
+      <button type="button" id="editTopics" class="small-btn">&#9998; Edit topics&hellip;</button>
+    </div>
+    <div id="topicList" class="topiclist"></div>
+
+    <h3>Search distance</h3>
+    <div class="rangebox">
+      <label for="radiusIn">Around a place: <b id="radiusOut"></b></label>
+      <input id="radiusIn" type="range" min="1" max="100" step="1">
+    </div>
+    <div class="rangebox">
+      <label for="corridorIn">Either side of the route: <b id="corridorOut"></b></label>
+      <input id="corridorIn" type="range" min="0.5" max="25" step="0.5">
+    </div>
+    <div class="note para">Bigger distances find more places but take longer, especially on long trips.</div>
+
+    <h3>Units</h3>
+    <div id="unitSeg" class="seg" role="radiogroup" aria-label="Units">
+      <button type="button" data-v="mi" role="radio">Miles</button>
+      <button type="button" data-v="km" role="radio">Kilometres</button>
+    </div>
+
+    <h3>About</h3>
+    <div class="para">Walt&rsquo;s World finds the kinds of places you like &mdash; historic sites, breweries,
+      monuments, parks and more &mdash; around where you are, around any place you choose, or along the
+      driving route of a trip. Tap a place in the list or on the map for details and directions.
+      Tap the map anywhere to search there or start a trip from there.</div>
+    <div class="note para">Places and addresses: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+      contributors, through Overpass, Nominatim and Photon. Routes: OSRM. Maps: &copy; Esri and its data providers.
+      The listings are made by volunteers and may be missing places or be out of date: check hours and
+      access before you go.</div>
+    <div class="aboutbtns">
+      <a class="small-btn linkbtn" href="Walts%20World%20Users%20Manual.pdf" target="_blank" rel="noopener">User&rsquo;s manual (PDF)</a>
+      <button type="button" id="disclaimerBtn" class="small-btn">Disclaimer</button>
+    </div>
+    <div id="version" class="note para"></div>
+  </div>
+</div>
+
+<!-- ============ EDIT TOPICS (the topics database) ============ -->
+<div id="topicsSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="tsTitle">
+  <div class="sheetbox">
+    <div class="sheethead">
+      <h2 id="tsTitle">Edit topics</h2>
+      <button type="button" class="x-btn" data-close="topicsSheet" aria-label="Close">&times;</button>
+    </div>
+    <div class="note para">The kinds of places Walt&rsquo;s World can look for. Tap a topic to change or delete it.
+      A place that fits two of your topics is listed under the one higher in this list: move topics with &#9650; &#9660;.</div>
+    <div id="tsList" class="tslist"></div>
+    <div class="aboutbtns">
+      <button type="button" id="tsNew" class="small-btn">+ New topic</button>
+      <button type="button" id="tsRestore" class="small-btn">Restore built-in topics</button>
+    </div>
+  </div>
+</div>
+
+<div id="topicEdit" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="teTitle">
+  <div class="sheetbox">
+    <div class="sheethead">
+      <h2 id="teTitle">New topic</h2>
+      <button type="button" class="x-btn" data-close="topicEdit" aria-label="Close">&times;</button>
+    </div>
+    <label class="fld">Name<input id="teName" type="text" maxlength="40" placeholder="e.g. Bookstores" autocomplete="off"></label>
+    <h3>What to look for</h3>
+    <div class="note para">A place belongs to this topic when it matches any one of these lines. Pick a kind of
+      place, or &ldquo;Another tag&rdquo; to type an OpenStreetMap tag, and if you like, a word its name must contain.</div>
+    <div id="teRows" class="terows"></div>
+    <button type="button" id="teAddRow" class="small-btn">+ Add another kind of place</button>
+    <label class="chk"><input type="checkbox" id="teNamed"> Only places that have a name</label>
+    <h3>Look on the map</h3>
+    <div class="fldrow">
+      <label class="fld">Icon<input id="teIcon" type="text" maxlength="8" class="iconin" autocomplete="off"></label>
+      <label class="fld">Colour<input id="teColor" type="color"></label>
+    </div>
+    <details id="teIconBox" class="iconbox"><summary>Choose an icon&hellip;</summary><div id="teIcons" class="iconpick"></div></details>
+    <div class="aboutbtns">
+      <button type="button" id="teTry" class="small-btn">Try it around the middle of the map</button>
+    </div>
+    <div id="teTryOut" class="note para"></div>
+    <div id="teErr" class="status err"></div>
+    <div class="formbtns">
+      <button type="button" id="teSave" class="go-btn">Save</button>
+      <button type="button" id="teDelete" class="small-btn danger">Delete topic</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PLACES VISITED (the visits database) ============ -->
+<div id="visitsSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="vTitle">
+  <div class="sheetbox">
+    <div class="sheethead">
+      <h2 id="vTitle">Places visited</h2>
+      <button type="button" class="x-btn" data-close="visitsSheet" aria-label="Close">&times;</button>
+    </div>
+    <div class="aboutbtns">
+      <button type="button" id="vAdd" class="small-btn">+ Add a visit</button>
+      <button type="button" id="vArchive" class="small-btn">&#128190; Archive / restore&hellip;</button>
+    </div>
+    <input id="vSearch" class="searchin" type="search" placeholder="Search name, type or comments" autocomplete="off">
+    <div id="vCount" class="note para"></div>
+    <div id="vList" class="list"></div>
+  </div>
+</div>
+
+<div id="visitForm" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="vfTitle">
+  <div class="sheetbox">
+    <div class="sheethead">
+      <h2 id="vfTitle">Log a visit</h2>
+      <button type="button" class="x-btn" data-close="visitForm" aria-label="Close">&times;</button>
+    </div>
+    <label class="fld">Place<input id="vfName" type="text" maxlength="120" autocomplete="off"></label>
+    <label class="fld">Type of place<select id="vfType"></select></label>
+    <div class="fldrow">
+      <label class="fld">Date<input id="vfDate" type="date"></label>
+      <label class="fld">Time<input id="vfTime" type="time"></label>
+    </div>
+    <label class="fld">Comments<textarea id="vfComments" rows="4" maxlength="4000" placeholder="Who you were with, what you liked, what to see next time&hellip;"></textarea></label>
+    <div id="vfWhere" class="note para"></div>
+    <div class="aboutbtns">
+      <button type="button" id="vfHere" class="small-btn">&#9678; Use my location</button>
+      <button type="button" id="vfMap" class="small-btn">Show on map</button>
+    </div>
+    <div id="vfErr" class="status err"></div>
+    <div class="formbtns">
+      <button type="button" id="vfSave" class="go-btn">Save</button>
+      <button type="button" id="vfDelete" class="small-btn danger">Delete visit</button>
+    </div>
+  </div>
+</div>
+
+<div id="archiveSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="arTitle">
+  <div class="sheetbox">
+    <div class="sheethead">
+      <h2 id="arTitle">Archive visits</h2>
+      <button type="button" class="x-btn" data-close="archiveSheet" aria-label="Close">&times;</button>
+    </div>
+    <div class="note para">Saves your visits in a file, to keep on a Windows PC, Mac or Linux computer. On a computer
+      you choose the folder (or it goes to Downloads). On a phone or tablet you can save it to Files or Drive, or send it
+      to your computer by e-mail, AirDrop or Quick Share.</div>
+    <h3>Which visits</h3>
+    <div id="arRange" class="seg" role="radiogroup" aria-label="Which visits">
+      <button type="button" data-v="all" role="radio">All</button>
+      <button type="button" data-v="dates" role="radio">Between dates</button>
+    </div>
+    <div id="arDates" class="fldrow">
+      <label class="fld">From<input id="arFrom" type="date"></label>
+      <label class="fld">To<input id="arTo" type="date"></label>
+    </div>
+    <h3>Kind of file</h3>
+    <div id="arFmt" class="seg" role="radiogroup" aria-label="Kind of file">
+      <button type="button" data-v="csv" role="radio">Spreadsheet (.csv)</button>
+      <button type="button" data-v="json" role="radio">Backup (.json)</button>
+    </div>
+    <div id="arFmtNote" class="note para"></div>
+    <label class="chk"><input type="checkbox" id="arRemove"> After saving, remove these visits from this device</label>
+    <div id="arCount" class="note para"></div>
+    <button type="button" id="arSave" class="go-btn wide">Save archive file</button>
+    <div id="arMsg" class="status para"></div>
+    <h3>Restore</h3>
+    <div class="note para">Brings visits back from a backup (.json) file saved here, on this or another device.
+      Visits already here are kept; the file&rsquo;s topics can replace yours if you wish.</div>
+    <input id="arFile" type="file" accept=".json,application/json" hidden>
+    <button type="button" id="arRestore" class="small-btn">Restore from a backup file&hellip;</button>
+    <div id="arRestMsg" class="status para"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="js/coords.js"></script>
+<script src="js/geocode.js"></script>
+<script src="js/topics.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/db.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/services.js"></script>
+<script src="js/app.js"></script>
+<script src="js/topicedit.js"></script>
+<script src="js/visits.js"></script>
+</body>
+</html>
