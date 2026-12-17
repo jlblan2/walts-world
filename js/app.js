@@ -2,7 +2,7 @@
 // place or along the driving route of a trip.
 'use strict';
 
-const VERSION = '1.3';
+const VERSION = '1.0';
 const $ = (id) => document.getElementById(id);
 const MI = Geo.MI;
 
